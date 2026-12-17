@@ -32,17 +32,23 @@ Apply only approved entries through a separate writer. Route Terraform, CloudFor
 
 ## Production monitoring counts
 
-Install Boto3 and run from an authenticated session with access to both Organizations ListAccounts and Config SelectAggregateResourceConfig, plus an STS identity check.
+Run from the account hosting the organization Config aggregator with an existing AWS session and Boto3.
 
 ```bash
-python3 scripts/production_counts.py --aggregator YOUR_AGGREGATOR --region us-east-1 > counts.tsv
+python3 scripts/production_counts.py > counts.tsv
 ```
 
-Use the region where the aggregator lives, or omit --region for the configured service region. The query covers all source accounts and regions visible in that aggregator. It requires no member-account logins.
+The command uses STS identity, Config DescribeConfigurationAggregators, Organizations ListAccounts and Config SelectAggregateResourceConfig. It targets `aws-controltower-ConfigAggregatorForOrganizations` in the configured service region. The region locates the aggregator. The query has no source-region filter. No member logins or root credentials are needed.
 
-Each Config row counts once when either condition holds, using case-insensitive substring matching.
+Specify --region if the aggregator lives elsewhere. Use --aggregator for a different named organization aggregator, for example after a landing zone change. The script checks OrganizationAggregationSource.AllAwsRegions and stops on missing or restricted coverage. It never falls back to another aggregator.
 
-- The Organizations account name includes `-prod` and excludes `non-prod`.
-- The Config resourceName or the value of the exact `Name` tag includes `-prod`, in any account. This includes a resource named `api-non-prod`. Other tags, ARNs and DNS names are not searched.
+```bash
+python3 scripts/production_counts.py --region us-east-1 --aggregator YOUR_AGGREGATOR > counts.tsv
+```
 
-The TSV includes zeroes for the requested types with no matches. It measures Config inventory rows, not unique monitoring licenses. Unrecorded resources are invisible. Outside matching accounts, resources without either name are excluded. A failed read or unknown account stops the report before any counts are printed. Check exit status before using the file.
+Count each Config row once if any of these names contains `-prod` without `non-prod`, case-insensitively. Check each name independently.
+
+- Organizations account name (includes every selected resource type in a matching account).
+- Config resourceName or exact Name tag value (includes matching resources even in non-prod accounts).
+
+For example, in a sandbox account, web-prod counts and web-non-prod does not. The TSV includes zeros for all requested types without matches. Counts reflect recorded Config rows, not unique licenses. An all-region setting cannot guarantee that every source records each type or is up to date. Check recorder and aggregator coverage before quoting. Failed reads, unknown accounts and ambiguous selections stop output. Check exit status before using the file.
