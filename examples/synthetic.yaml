@@ -1,0 +1,23 @@
+# Proposed local test job. The dummy script and fixture belong to the next milestone.
+# Supply exactly one inclusion selector on the CLI.
+schema_version: 1
+name: synthetic-inventory
+script: tests/fixtures/inventory.py
+inventory: tests/fixtures/accounts.json
+targets:
+  exclude: []
+regions: ["us-east-1"]
+execution:
+  concurrency: 1
+  on_error: drain
+  max_errors: 0
+canary:
+  enabled: false
+shutdown:
+  grace_period_seconds: 30
+  force_kill: true
+recovery:
+  on_failure: manual
+logging:
+  level: INFO
+  directory: ./runs
