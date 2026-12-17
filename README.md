@@ -29,3 +29,20 @@ Define exact actions per tool before deployment. Do not grant secret-value retri
 Reviewers can approve, correct, mark shared, defer or reject each proposal. Store reviewer identity, effective date, evidence and old and proposed values. Imported CSV decisions must match known row IDs and an authenticated review. Bind approval to an immutable plan digest in a trusted store. Editing the plan invalidates approval.
 
 Apply only approved entries through a separate writer. Route Terraform, CloudFormation and GitOps resources to their source definitions. Skip unknown management methods. Recheck identity and prior values immediately before each write. Skip stale entries, preserve unrelated keys and verify by rereading. Record individual outcomes. Rollback requires a reviewed inverse plan and a current-value check. Never force a deployment to propagate tags.
+
+## Production monitoring counts
+
+Install Boto3 and run from an authenticated session with access to both Organizations ListAccounts and Config SelectAggregateResourceConfig, plus an STS identity check.
+
+```bash
+python3 scripts/production_counts.py --aggregator YOUR_AGGREGATOR --region us-east-1 > counts.tsv
+```
+
+Use the region where the aggregator lives, or omit --region for the configured service region. The query covers all source accounts and regions visible in that aggregator. It requires no member-account logins.
+
+Each Config row counts once when either condition holds, using case-insensitive substring matching.
+
+- The Organizations account name includes `-prod` and excludes `non-prod`.
+- The Config resourceName or the value of the exact `Name` tag includes `-prod`, in any account. This includes a resource named `api-non-prod`. Other tags, ARNs and DNS names are not searched.
+
+The TSV includes zeroes for the requested types with no matches. It measures Config inventory rows, not unique monitoring licenses. Unrecorded resources are invisible. Outside matching accounts, resources without either name are excluded. A failed read or unknown account stops the report before any counts are printed. Check exit status before using the file.
