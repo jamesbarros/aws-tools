@@ -111,7 +111,7 @@ Explicitly distinguish:
 
 Recognize that multiple business units can share infrastructure. Never assume that an entire cluster, instance or database server belongs to a single business unit solely because one associated workload does.
 
-Produce human-reviewable reports, initially CSV and structured JSON where appropriate.
+Produce human-reviewable TSV reports.
 
 Discovery must never modify AWS resources.
 
@@ -281,6 +281,8 @@ Continue to prevent internal concurrency errors, credential crossover, corrupted
 
 ### Testing and development standards
 
+Read [Testing.md](Testing.md) and [Testing-AWS.md](Testing-AWS.md) before writing or reviewing tests.
+
 Provide automated tests using synthetic fixtures and mocked AWS API responses.
 
 Include tests for:
@@ -311,14 +313,15 @@ Provide instructions suitable for macOS, Linux and bash.
 
 Proceed incrementally.
 
-1. Repository standards, requirements and architecture documentation.
-2. Local execution wrapper using synthetic accounts and dummy workloads.
-3. Configuration validation, execution policies and logging.
-4. AWS account discovery and role assumption.
-5. Read-only infrastructure discovery.
-6. Business-unit attribution reports.
-7. Human-reviewed tagging application.
-8. Verification and recovery.
+1. Document the standalone scripts.
+2. Implement and exercise RDS, ECS and EKS resource discovery on synthetic data.
+3. Review the provisional columns, then implement tag listing and TSV combination.
+4. Classify complete inputs offline before filtering. Preserve raw evidence.
+5. Revisit the wrapper and approved changes separately.
+
+### Standalone discovery
+
+Keep each component independently useful. A 30-second header describes scope, invocation, access, effects, streams and limits. Use existing credentials. Explicit region wins over the configured Boto3 service region. Fail if neither exists. Write TSV to stdout and diagnostics to stderr. Engineers retain successful outputs and select complete inputs. No scan markers or completeness bookkeeping. Wrapper configuration and audit persistence requirements above apply to orchestration, not standalone discovery.
 
 Defer Docker packaging, web interfaces and additional presentation layers until the command-line workflow demonstrates a genuine need.
 
@@ -329,3 +332,7 @@ Use small, independently reviewable changes and pull requests.
 Before implementing substantial functionality, present the proposed architecture, identify unresolved decisions and explain how the design satisfies these requirements.
 
 **Do not expand scope simply because additional functionality is inexpensive to generate.**
+
+### GitHub review
+
+On code completion, immediately push the working branch and open or update a pull request. Return the GitHub review link. Never write to main or merge the pull request.
