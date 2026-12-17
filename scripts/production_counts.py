@@ -1,7 +1,8 @@
-"""Count production monitoring candidates by type across one Config aggregator.
-python scripts/production_counts.py --aggregator NAME [--region AGGREGATOR_REGION]
+"""Count production monitoring candidates by type across one all-region organization aggregator.
+python scripts/production_counts.py [--aggregator NAME] [--region AGGREGATOR_REGION]
 Uses existing credentials for STS identity, Organizations ListAccounts and
-Config SelectAggregateResourceConfig. Read only. No member account role changes.
+Config DescribeConfigurationAggregators and SelectAggregateResourceConfig.
+Read only. No member account role changes.
 TSV on stdout after successful reads. Diagnostics on stderr. See README for filters.
 """
 import argparse
@@ -13,6 +14,7 @@ import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
 
+CONTROL_TOWER = "aws-controltower-ConfigAggregatorForOrganizations"
 TYPES = (
     "AWS::ElasticLoadBalancingV2::LoadBalancer",
     "AWS::ElasticLoadBalancingV2::TargetGroup",
@@ -32,28 +34,38 @@ QUERY = (
 )
 
 
-def production_account(name):
+def production_name(name):
     name = name.casefold()
     return "-prod" in name and "non-prod" not in name
 
 
 def production_resource(row):
     name = row.get("resourceName") or ""
-    if "-prod" in name.casefold():
+    if production_name(name):
         return True
     # EC2 commonly uses a Name tag. Config can represent tags as pairs or a map.
     tags = row.get("tags") or []
     if isinstance(tags, dict):
-        return "-prod" in (tags.get("Name") or "").casefold()
-    return any(tag["key"] == "Name" and "-prod" in (tag.get("value") or "").casefold()
+        return production_name(tags.get("Name") or "")
+    return any(tag["key"] == "Name" and production_name(tag.get("value") or "")
                for tag in tags)
+
+
+def check_coverage(config, name):
+    result = config.describe_configuration_aggregators(ConfigurationAggregatorNames=[name])
+    for item in result["ConfigurationAggregators"]:
+        if item["ConfigurationAggregatorName"] == name:
+            if item.get("OrganizationAggregationSource", {}).get("AllAwsRegions"):
+                return
+            raise ValueError(f"{name} is not configured for the organization and all regions")
+    raise ValueError(f"{name} not found. Check the management account and aggregator region.")
 
 
 def count_resources(organizations, config, aggregator):
     accounts = {}
     for page in organizations.get_paginator("list_accounts").paginate():
         for account in page["Accounts"]:
-            accounts[account["Id"]] = production_account(account["Name"])
+            accounts[account["Id"]] = production_name(account["Name"])
 
     counts = Counter()
     pages = config.get_paginator("select_aggregate_resource_config").paginate(
@@ -72,17 +84,18 @@ def count_resources(organizations, config, aggregator):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--aggregator", required=True)
+    parser.add_argument("--aggregator", default=CONTROL_TOWER, help=f"Default: {CONTROL_TOWER}")
     parser.add_argument("--region", help="Region hosting the Config aggregator")
     args = parser.parse_args()
     try:
         session = boto3.Session(region_name=args.region)
         if not session.region_name:
-            parser.error("Supply --region or configure an AWS service region")
+            parser.error("Configure the aggregator's AWS region or supply --region")
         identity = session.client("sts").get_caller_identity()
-        print(identity["Arn"], session.region_name, file=sys.stderr)
-        counts = count_resources(session.client("organizations"), session.client("config"),
-                                 args.aggregator)
+        print(identity["Arn"], session.region_name, args.aggregator, file=sys.stderr)
+        config = session.client("config")
+        check_coverage(config, args.aggregator)
+        counts = count_resources(session.client("organizations"), config, args.aggregator)
     except ClientError as error:
         sys.exit(f"{error.operation_name} failed: {error.response['Error']['Code']}")
     except (BotoCoreError, ValueError, KeyError) as error:
