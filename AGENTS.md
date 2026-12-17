@@ -281,6 +281,8 @@ Continue to prevent internal concurrency errors, credential crossover, corrupted
 
 ### Testing and development standards
 
+Read [Testing.md](Testing.md) and [Testing-AWS.md](Testing-AWS.md) before writing or reviewing tests.
+
 Provide automated tests using synthetic fixtures and mocked AWS API responses.
 
 Include tests for:
