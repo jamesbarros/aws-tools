@@ -52,3 +52,7 @@ Count each Config row once if any of these names contains `-prod` without `non-p
 - Config resourceName or exact Name tag value (includes matching resources even in non-prod accounts).
 
 For example, in a sandbox account, web-prod counts and web-non-prod does not. The TSV includes zeros for all requested types without matches. Counts reflect recorded Config rows, not unique licenses. An all-region setting cannot guarantee that every source records each type or is up to date. Check recorder and aggregator coverage before quoting. Failed reads, unknown accounts and ambiguous selections stop output. Check exit status before using the file.
+
+## Monitoring audit
+
+Start with [Grafana data source discovery](docs/monitoring.md) and the [monitoring policy](config/monitoring.yaml). The standalone collector inventories visible sources. Alert matching, notification checks and migration reporting are planned.
