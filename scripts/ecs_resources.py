@@ -83,7 +83,7 @@ def infrastructure(session, report, hosts, interfaces, groups):
                         "LoadBalancerArns")
 
 
-def discover(session, report, args):
+def discover(session, report, args, *, enrich=True):
     ecs = session.client("ecs")
     definitions, interfaces, groups = set(), set(), set()
     hosts = {}
@@ -137,7 +137,8 @@ def discover(session, report, args):
             placement(ecs, report, cluster, task, source, hosts, interfaces)
     for arn in sorted(definitions):
         definition(ecs, report, arn)
-    infrastructure(session, report, hosts, interfaces, groups)
+    if enrich:
+        infrastructure(session, report, hosts, interfaces, groups)
 
 
 if __name__ == "__main__":

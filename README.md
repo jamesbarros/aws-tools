@@ -56,3 +56,7 @@ For example, in a sandbox account, web-prod counts and web-non-prod does not. Th
 ## Monitoring audit
 
 Start with [Grafana data source discovery](docs/monitoring.md) and the [monitoring policy](config/monitoring.yaml). The standalone collector inventories visible sources. Alert matching, notification checks and migration reporting are planned.
+
+## AWS-only audit
+
+See [AWS collection and offline reporting](docs/aws-audit.md) for the pilot, organization run, permissions, limitations and report filters. Grafana comparison is deferred.
