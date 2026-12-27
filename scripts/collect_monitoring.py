@@ -15,6 +15,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 import _aws_monitoring as aws
 import ecs_resources
 import eks_resources
+from _accounts import active_accounts, member
 from _discovery import Report, pages
 
 
@@ -70,19 +71,6 @@ def collect(session, account, name, region, partition, contexts):
     return row
 
 
-def member(root, current, target, partition, role):
-    if current == target:
-        return root
-    result = root.client("sts").assume_role(
-        RoleArn=f"arn:{partition}:iam::{target}:role/{role}", RoleSessionName="monitoring-audit")
-    c = result["Credentials"]
-    session = boto3.Session(aws_access_key_id=c["AccessKeyId"], aws_secret_access_key=c["SecretAccessKey"],
-                            aws_session_token=c["SessionToken"], region_name=root.region_name)
-    if session.client("sts").get_caller_identity()["Account"] != target:
-        raise RuntimeError("Unexpected account")
-    return session
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     scope = parser.add_mutually_exclusive_group(required=True)
@@ -111,8 +99,8 @@ def main():
     current, partition = identity["Account"], identity["Arn"].split(":")[1]
     print(identity["Arn"], file=sys.stderr)
     # Account names are essential even in a one-account pilot.
-    accounts = [(a["Id"], a["Name"]) for a in pages(root.client("organizations"), "list_accounts", "Accounts")
-                if a["State"] == "ACTIVE" and (args.all or a["Id"] == current)]
+    accounts = [(account, name) for account, name in active_accounts(root).items()
+                if args.all or account == current]
     if not accounts:
         sys.exit("No matching active accounts")
     failed = False
