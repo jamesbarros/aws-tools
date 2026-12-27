@@ -2,6 +2,24 @@
 
 Start with the [standalone discovery guide](docs/discovery.md). Run one read-only Python command per account and region using existing credentials. EKS also requires kubectl. The first milestone exercises RDS, ECS and EKS against synthetic fixtures. The output columns are provisional.
 
+## Run a command across accounts
+
+From the repository root with Boto3 installed, use an existing AWS session with a configured region, Organizations ListAccounts and permission to assume the target roles. Start with one account.
+
+```bash
+python scripts/aws_org_run.py --account 111122223333 -- aws sts get-caller-identity
+python scripts/aws_org_run.py --all -- aws sts get-caller-identity
+python scripts/aws_org_run.py --name='-prod$' --exclude 111122223333 --role team/reader -- python scripts/rds_resources.py --region us-east-1
+```
+
+Select active accounts with exactly one of `--all`, repeated `--account ID`, or `--name REGEX` (case-sensitive search). Repeat `--exclude ID` to omit accounts. Unknown or inactive IDs abort the run. The list prints to stderr and execution starts immediately.
+
+**Privilege boundary.** Member accounts use `AWSControlTowerExecution` by default. Treat this as administrator access. Override with `--role NAME_OR_PATH` for narrower permissions. If the calling account is selected, it uses the original temporary session even with an override. Exclude its ID to skip it. A failed role assumption never falls back to caller credentials.
+
+The command after `--` runs directly, sequentially, once per target. It receives standard temporary AWS credentials, the session region and `AWS_ORG_ACCOUNT_ID`. Use trusted commands that honor environment credentials. The runner does not sandbox children, refresh their credentials, enforce read-only actions or change kubectl contexts. Child output passes through unchanged, including repeated headers.
+
+The runner stops on first failure. Add `--continue-on-error` before `--` to finish the list. Either way, any failure means a nonzero exit. Each run writes a private-directory JSONL plan and account events under `runs/`, omitting child arguments and credentials. Protect child output separately. This standalone utility is independent of the proposed YAML job runner.
+
 ## Later stages
 
 Review sample output before building tag listing and TSV combination. Combine complete regional inventories across accounts before interpreting shared capacity or filtering by application. Keep discovery immutable and write derived results to stdout. Never use dependency output as authorization to tag a resource.
