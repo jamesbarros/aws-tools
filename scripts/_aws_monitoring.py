@@ -1,5 +1,8 @@
-"""Regional readers. Keep only monitoring evidence, never raw endpoints or queries."""
+"""Regional readers. Keep only monitoring evidence, omit webhook paths and metric query text."""
+import re
 from urllib.parse import urlsplit
+
+from botocore.exceptions import ClientError
 
 from _discovery import pages
 
@@ -16,6 +19,16 @@ def alarms(session):
             row["complex"] = "AlarmRule" in alarm or "Metrics" in alarm or "EvaluationCriteria" in alarm
             row["topics"] = [a for a in alarm.get("AlarmActions", []) if ":sns:" in a]
             row["other_actions"] = len(alarm.get("AlarmActions", [])) - len(row["topics"])
+            row["actions"] = {state: alarm.get(key, []) for state, key in (
+                ("ALARM", "AlarmActions"), ("OK", "OKActions"),
+                ("INSUFFICIENT_DATA", "InsufficientDataActions"))}
+            row["inputs"] = [dict(q["MetricStat"]["Metric"], AccountId=q.get("AccountId"))
+                             for q in alarm.get("Metrics", []) if "MetricStat" in q]
+            if "AlarmRule" in alarm:
+                # Only explicit function arguments, never substring matches on alarm names.
+                row["children"] = [quoted or bare for quoted, bare in re.findall(
+                    r'\b(?:ALARM|OK|INSUFFICIENT_DATA)\s*\(\s*(?:"([^"]+)"|([^\s()"]+))\s*\)',
+                    alarm["AlarmRule"])]
             yield row
 
 
@@ -31,21 +44,45 @@ def destination(protocol, endpoint):
     return "unknown"
 
 
-def topics(session):
+def endpoint_label(protocol, endpoint):
+    """Report direct destinations, never webhook paths, query strings or phone numbers."""
+    if protocol in ("https", "http"):
+        return urlsplit(endpoint).hostname or "unknown"
+    if protocol in ("email", "email-json", "sqs", "lambda", "firehose", "application"):
+        return endpoint
+    return "redacted"
+
+
+def topics(session, *, detailed=False, gaps=None):
     client = session.client("sns")
     for topic in pages(client, "list_topics", "Topics"):
         arn = topic["TopicArn"]
-        routes = []
-        for sub in pages(client, "list_subscriptions_by_topic", "Subscriptions", TopicArn=arn):
-            uid = sub["SubscriptionArn"]
-            status = "unconfirmed"
-            if uid.startswith("arn:"):
-                attrs = client.get_subscription_attributes(SubscriptionArn=uid)["Attributes"]
-                status = "filtered" if attrs.get("FilterPolicy") else "configured"
-                if attrs.get("PendingConfirmation") == "true":
-                    status = "unconfirmed"
-            routes.append([destination(sub["Protocol"], sub["Endpoint"]), status, uid])
-        yield {"arn": arn, "routes": routes}
+        try:
+            yield subscriptions(client, arn, detailed)
+        except ClientError as error:
+            if gaps is None:
+                raise
+            gaps[arn] = error.operation_name + " " + error.response["Error"]["Code"]
+
+
+def subscriptions(client, arn, detailed):
+    routes = []
+    subscribers = []
+    for sub in pages(client, "list_subscriptions_by_topic", "Subscriptions", TopicArn=arn):
+        uid = sub["SubscriptionArn"]
+        status = "unconfirmed"
+        if uid.startswith("arn:"):
+            attrs = client.get_subscription_attributes(SubscriptionArn=uid)["Attributes"]
+            status = "filtered" if attrs.get("FilterPolicy") else "configured"
+            if attrs.get("PendingConfirmation") == "true":
+                status = "unconfirmed"
+        routes.append([destination(sub["Protocol"], sub["Endpoint"]), status, uid])
+        if detailed:
+            subscribers.append(dict(protocol=sub["Protocol"], subscription=uid, status=status,
+                                    destination=endpoint_label(sub["Protocol"], sub["Endpoint"])))
+    if detailed:
+        return dict(arn=arn, subscribers=subscribers)
+    return {"arn": arn, "routes": routes}
 
 
 def databases(session):

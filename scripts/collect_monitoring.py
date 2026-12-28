@@ -1,6 +1,6 @@
 """Collect read-only AWS monitoring evidence as JSON Lines on stdout.
 Choose --current or --all --role ROLE_NAME. Select --region REGION (repeatable)
-or --all-regions. Supply --contexts JSON_FILE or explicitly --skip-kubernetes.
+or --all-regions. Supply --contexts JSON_FILE or --skip-kubernetes or --ecs-rds-only.
 Uses existing credentials, STS, Organizations, regional readers and optionally
 trusted kubectl contexts. See docs/aws-audit.md. Gaps on stderr and exit 1.
 """
@@ -28,11 +28,11 @@ class Edges(Report):
     def edge(self, source, relation, target, evidence, qualifier=""):
         if target[0] in ("", "ecs-cluster", "ecs-service", "ecs-task-definition", "capacity-provider",
                          "autoscaling-group", "dns-endpoint", "ec2-instance", "node-reference",
-                         "log-driver", "log-group", "launch-type", "eks-cluster", "eks-node") or relation == "owned_by":
+                         "target-group", "log-driver", "log-group", "launch-type", "eks-cluster", "eks-node") or relation == "owned_by":
             self.rows.append([source, relation, target, evidence, qualifier])
 
 
-def collect(session, account, name, region, partition, contexts):
+def collect(session, account, name, region, partition, contexts, *, ecs_rds_only=False):
     row = dict(account=account, name=name, region=region, partition=partition,
                observed=datetime.now(timezone.utc).isoformat(), gaps={})
     print(account, region, file=sys.stderr)
@@ -58,10 +58,16 @@ def collect(session, account, name, region, partition, contexts):
                 eks_resources.inventory(report, arn, context)
         return report.rows
 
-    for key in ("databases", "capacity", "pools", "ecs", "eks", "alarms", "topics"):
+    readers = ("databases", "capacity", "pools", "ecs", "eks", "alarms", "topics")
+    if ecs_rds_only:
+        readers = ("databases", "ecs", "alarms", "topics")
+        row["inventory"] = "ecs-rds-v1"
+    for key in readers:
         try:
             if key in ("ecs", "eks"):
                 row[key] = workloads(key)
+            elif ecs_rds_only and key == "topics":
+                row[key] = list(aws.topics(session, detailed=True, gaps=row["gaps"]))
             else:
                 row[key] = list(getattr(aws, key)(session))
         except ClientError as error:
@@ -81,6 +87,7 @@ def main():
     regions.add_argument("--all-regions", action="store_true")
     regions.add_argument("--region", action="append")
     kube = parser.add_mutually_exclusive_group(required=True)
+    kube.add_argument("--ecs-rds-only", action="store_true")
     kube.add_argument("--contexts")
     kube.add_argument("--skip-kubernetes", action="store_true")
     args = parser.parse_args()
@@ -115,7 +122,7 @@ def main():
                 credentials = session.get_credentials().get_frozen_credentials()
                 regional = boto3.Session(credentials.access_key, credentials.secret_key,
                                          credentials.token, region_name=region)
-                record = collect(regional, account, name, region, partition, contexts)
+                record = collect(regional, account, name, region, partition, contexts, ecs_rds_only=args.ecs_rds_only)
                 if record["gaps"]:
                     failed = True
                     print(account, region, record["gaps"], file=sys.stderr)
