@@ -66,6 +66,9 @@ def collect(session, account, name, region, partition, contexts, *, ecs_rds_only
         try:
             if key in ("ecs", "eks"):
                 row[key] = workloads(key)
+            elif ecs_rds_only and key == "databases":
+                row["db_clusters"] = []
+                row[key] = list(aws.databases(session, row["db_clusters"]))
             elif ecs_rds_only and key == "topics":
                 row[key] = list(aws.topics(session, detailed=True, gaps=row["gaps"]))
             else:

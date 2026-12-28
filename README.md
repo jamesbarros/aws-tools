@@ -84,3 +84,14 @@ Start with [Grafana data source discovery](docs/monitoring.md) and the [monitori
 ## AWS-only audit
 
 See [AWS collection and offline reporting](docs/aws-audit.md) for the pilot, organization run, permissions, limitations and report filters. Grafana comparison is deferred.
+
+## Check for Aurora
+
+After [AWS alarm collection](docs/aws-alarms.md) finishes, reuse the --ecs-rds-only snapshot offline with Python 3.10+. No AWS credentials required.
+
+```bash
+python3 scripts/rds_engines.py aws.jsonl > production-engines.tsv
+python3 scripts/rds_engines.py aws.jsonl --all > all-engines.tsv
+```
+
+The first command uses the RDS alarm report's production scope including linked databases. The second includes every collected instance. Review stderr for instance totals and distinct Aurora clusters. A blank instance identifies a cluster with no observed members. Older snapshots can miss these clusters. The engine determines the family, including for non-Aurora Multi-AZ clusters. Review Other/unknown separately. Keep outputs private. Exit 1 indicates relevant collection gaps, 2 indicates invalid input. Verify the original scan completed across all intended accounts and regions before interpreting a zero.

@@ -85,11 +85,13 @@ def subscriptions(client, arn, detailed):
     return {"arn": arn, "routes": routes}
 
 
-def databases(session):
+def databases(session, cluster_inventory=None):
     rds = session.client("rds")
     clusters = {}
     cluster_exports = {}
     for c in pages(rds, "describe_db_clusters", "DBClusters"):
+        if cluster_inventory is not None:
+            cluster_inventory.append(dict(name=c["DBClusterIdentifier"], engine=c["Engine"]))
         hosts = [c.get("Endpoint"), c.get("ReaderEndpoint"), *c.get("CustomEndpoints", [])]
         cluster_exports[c["DBClusterIdentifier"]] = c.get("EnabledCloudwatchLogsExports", [])
         clusters[c["DBClusterIdentifier"]] = [h for h in hosts if h]
