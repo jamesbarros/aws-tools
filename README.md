@@ -1,5 +1,7 @@
 # AWS Tools
 
+See [AWS alarm inventory](docs/aws-alarms.md) for separate production ECS and RDS reports, including SNS destinations.
+
 Start with the [standalone discovery guide](docs/discovery.md). Run one read-only Python command per account and region using existing credentials. EKS also requires kubectl. The first milestone exercises RDS, ECS and EKS against synthetic fixtures. The output columns are provisional.
 
 ## Run a command across accounts
