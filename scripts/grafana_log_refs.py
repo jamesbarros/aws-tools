@@ -8,9 +8,13 @@ import http.client
 import sys
 from collections import defaultdict
 from urllib.parse import quote
+from pathlib import Path
 
-from combine_resources import read
-from grafana_datasources import credentials, fetch, inventory
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from lib.evidence import read
+from lib.grafana import credentials, fetch, inventory
 
 
 def panels(items):

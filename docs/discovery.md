@@ -21,7 +21,7 @@ Check each exit status immediately. Zero means the requested reads completed. Di
 
 ## Follow the code
 
-Each entry point parses arguments and passes a discovery function to scripts/_discovery.py. That helper checks identity, writes the provisional header and formats resource and relationship rows. scripts/_workload.py extracts selected database and image references. Keep the helpers beside the scripts. No wrapper or shared state is needed.
+Each entry point parses arguments and passes a discovery function to lib/discovery.py. That helper checks identity, writes the provisional header and formats resource and relationship rows. lib/workload.py extracts selected database and image references. Keep the scripts and lib directories together under the repository root. No wrapper or shared state is needed.
 
 | Script | Trace | Required reads beyond STS |
 | --- | --- | --- |

@@ -2,6 +2,22 @@
 
 See [AWS alarm inventory](docs/aws-alarms.md) for separate production ECS and RDS reports, including SNS destinations.
 
+## Where to start
+
+Run commands from [scripts/](scripts/) with `python3`. Each script locates the repository from its own file path. Keep [lib/](lib/) beside [scripts/](scripts/) when deploying to Jenkins. No package installation or PYTHONPATH change is needed for local imports. External dependencies still apply.
+
+| Task | Command in scripts/ | Shared implementation in lib/ |
+|---|---|---|
+| Run a command across accounts | aws_org_run.py | accounts.py |
+| Discover workload dependencies | ecs_resources.py, eks_resources.py, rds_resources.py, log_resources.py | discovery.py, ecs.py, eks.py, workload.py, rds_refs.py |
+| Join discovery TSVs | combine_resources.py | evidence.py |
+| Count Config resources | production_counts.py | scope.py |
+| Collect AWS monitoring evidence | collect_monitoring.py | accounts.py, aws_monitoring.py, ecs.py, eks.py |
+| Report on saved monitoring snapshots | ecs_alarms.py, rds_alarms.py, check_monitoring.py | snapshot.py, scope.py, alarm_inventory.py |
+| Inspect Grafana sources and log references | grafana_datasources.py, grafana_log_refs.py | grafana.py, evidence.py |
+
+Keep shared functions in `lib/`. Import them from commands or other library modules. Never import one command from another or from the library. Tests live in `tests/`. Run `AWS_EC2_METADATA_DISABLED=true python3 -m unittest discover -s tests` from the repo root.
+
 Start with the [standalone discovery guide](docs/discovery.md). Run one read-only Python command per account and region using existing credentials. EKS also requires kubectl. The first milestone exercises RDS, ECS and EKS against synthetic fixtures. The output columns are provisional.
 
 ## Run a command across accounts

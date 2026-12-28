@@ -7,10 +7,16 @@ from collections import defaultdict
 import csv
 import json
 import sys
+from pathlib import Path
 from urllib.parse import quote
 
 import yaml
-from _monitoring_scope import scope
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from lib.scope import scope
+from lib.snapshot import load
 
 
 def validate(policy):
@@ -180,23 +186,10 @@ def main():
     with open(args.policy) as file:
         policy = yaml.safe_load(file)
     validate(policy)
-    records = []
-    seen = set()
-    for path in args.input:
-        with open(path) as file:
-            for line in file:
-                r = json.loads(line)
-                key = r["account"], r["region"]
-                if key in seen:
-                    parser.error(f"Duplicate account/region {key}")
-                if r["region"] != "*":
-                    for section in ("capacity", "pools", "databases", "ecs", "eks", "alarms", "topics"):
-                        if section not in r and section not in r["gaps"]:
-                            parser.error(f"Missing {section} in {key}")
-                seen.add(key)
-                records.append(r)
-    if not records:
-        parser.error("No evidence")
+    try:
+        records = load(args.input, ("capacity", "pools", "databases", "ecs", "eks", "alarms", "topics"))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        parser.error(str(error))
     fields = ("account name region observed_at kind resource check result notifications_complete "
               "pagerduty slack email migration expected observed allocated_gib reason searched "
               "resource_url alarm alarm_url topic_urls route_evidence").split()

@@ -9,9 +9,15 @@ import argparse
 from collections import Counter
 import json
 import sys
+from pathlib import Path
 
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from lib.scope import production
 
 
 CONTROL_TOWER = "aws-controltower-ConfigAggregatorForOrganizations"
@@ -34,20 +40,15 @@ QUERY = (
 )
 
 
-def production_name(name):
-    name = name.casefold()
-    return "-prod" in name and "non-prod" not in name
-
-
 def production_resource(row):
     name = row.get("resourceName") or ""
-    if production_name(name):
+    if production(name):
         return True
     # EC2 commonly uses a Name tag. Config can represent tags as pairs or a map.
     tags = row.get("tags") or []
     if isinstance(tags, dict):
-        return production_name(tags.get("Name") or "")
-    return any(tag["key"] == "Name" and production_name(tag.get("value") or "")
+        return production(tags.get("Name") or "")
+    return any(tag["key"] == "Name" and production(tag.get("value") or "")
                for tag in tags)
 
 
@@ -65,7 +66,7 @@ def count_resources(organizations, config, aggregator):
     accounts = {}
     for page in organizations.get_paginator("list_accounts").paginate():
         for account in page["Accounts"]:
-            accounts[account["Id"]] = production_name(account["Name"])
+            accounts[account["Id"]] = production(account["Name"])
 
     counts = Counter()
     pages = config.get_paginator("select_aggregate_resource_config").paginate(

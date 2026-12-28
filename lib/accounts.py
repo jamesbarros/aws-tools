@@ -1,7 +1,7 @@
 """Shared, read-only account discovery and verified STS sessions."""
 import boto3
 
-from _discovery import pages
+from lib.discovery import pages
 
 
 def active_accounts(root):

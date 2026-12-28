@@ -16,9 +16,9 @@ from scripts import production_counts as report
                          "AWS_EC2_METADATA_DISABLED": "true"}, clear=True)
 class Counts(unittest.TestCase):
     def test_account_filter(self):
-        self.assertTrue(report.production_name("Retail-PrOd-east"))
-        self.assertFalse(report.production_name("Retail-NoN-PrOd"))
-        self.assertFalse(report.production_name("prod"))
+        self.assertTrue(report.production("Retail-PrOd-east"))
+        self.assertFalse(report.production("Retail-NoN-PrOd"))
+        self.assertFalse(report.production("prod"))
 
     def test_resource_filter(self):
         self.assertFalse(report.production_resource({"resourceName": "api-NoN-PrOd"}))

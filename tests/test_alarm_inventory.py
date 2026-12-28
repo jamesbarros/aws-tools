@@ -15,7 +15,7 @@ from botocore.stub import Stubber
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
-import _aws_monitoring as aws
+from lib import aws_monitoring as aws
 from collect_monitoring import Edges, collect
 
 TOPIC = "arn:aws:sns:us-east-1:111111111111:alerts"

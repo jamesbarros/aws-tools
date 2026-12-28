@@ -6,7 +6,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from combine_resources import combine
 from grafana_log_refs import compare
-from _rds_refs import reference
+from lib.rds_refs import reference
 
 
 def edge(src, rel, kind, dst, evidence="", db=""):
@@ -68,7 +68,7 @@ class Relationships(unittest.TestCase):
     def test_repeated_headers_and_unlinked_database(self):
         import csv
         import tempfile
-        from combine_resources import HEADER, read
+        from lib.evidence import HEADER, read
         with tempfile.NamedTemporaryFile(mode="w") as f:
             writer = csv.DictWriter(f, HEADER, delimiter="\t")
             writer.writeheader()

@@ -2,12 +2,20 @@
 from collections import defaultdict, deque
 
 
+POLICY = dict(include=["-prod"], exclude=["non-prod"], case_sensitive=False)
+
+
+def production(name, policy=POLICY):
+    """Apply exclusions to each name independently."""
+    def contains(words):
+        return any((w in name if policy["case_sensitive"] else w.casefold() in name.casefold())
+                   for w in words)
+    return contains(policy["include"]) and not contains(policy["exclude"])
+
+
 def scope(records, policy):
     def matches(name):
-        def contains(words):
-            return any((w in name if policy["case_sensitive"] else w.casefold() in name.casefold())
-                       for w in words)
-        return contains(policy["include"]) and not contains(policy["exclude"])
+        return production(name, policy)
 
     endpoints = defaultdict(list)
     for record in records:

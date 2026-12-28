@@ -57,5 +57,5 @@ CloudWatch metric and composite configuration only. No historical datapoint quer
 ## Access and code map
 
 - [collect_monitoring.py](../scripts/collect_monitoring.py) requires STS GetCallerIdentity, Organizations ListAccounts, STS AssumeRole for members and EC2 DescribeRegions for all-region mode. It uses the ECS/EKS readers documented in discovery.md, skipping ECS network and load balancer enrichment.
-- [_aws_monitoring.py](../scripts/_aws_monitoring.py) adds ECS ListContainerInstances, EKS ListNodegroups and DescribeNodegroup, Auto Scaling DescribeAutoScalingGroups, RDS DescribeDBInstances and DescribeDBClusters, CloudWatch DescribeAlarms including composite access, SNS ListTopics, ListSubscriptionsByTopic and GetSubscriptionAttributes.
-- [_monitoring_scope.py](../scripts/_monitoring_scope.py) resolves targets offline. [check_monitoring.py](../scripts/check_monitoring.py) joins alarm dimensions and SNS routes, checks policy and writes TSV. Neither analysis step authenticates to AWS.
+- [aws_monitoring.py](../lib/aws_monitoring.py) adds ECS ListContainerInstances, EKS ListNodegroups and DescribeNodegroup, Auto Scaling DescribeAutoScalingGroups, RDS DescribeDBInstances and DescribeDBClusters, CloudWatch DescribeAlarms including composite access, SNS ListTopics, ListSubscriptionsByTopic and GetSubscriptionAttributes.
+- [scope.py](../lib/scope.py) resolves targets offline. [check_monitoring.py](../scripts/check_monitoring.py) joins alarm dimensions and SNS routes, checks policy and writes TSV. Neither analysis step authenticates to AWS.

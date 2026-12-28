@@ -1,6 +1,6 @@
 """Emit only recognized references. Never export arbitrary environment values."""
 import re
-from _discovery import endpoint, node
+from lib.discovery import endpoint, node
 
 
 def container_refs(report, source, container, variables):
