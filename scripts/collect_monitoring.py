@@ -8,15 +8,18 @@ import argparse
 from datetime import datetime, timezone
 import json
 import sys
+from pathlib import Path
 
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
-import _aws_monitoring as aws
-import ecs_resources
-import eks_resources
-from _accounts import active_accounts, member
-from _discovery import Report, pages
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from lib import aws_monitoring as aws
+from lib import ecs, eks
+from lib.accounts import active_accounts, member
+from lib.discovery import Report, pages
 
 
 class Edges(Report):
@@ -40,22 +43,22 @@ def collect(session, account, name, region, partition, contexts, *, ecs_rds_only
     def workloads(kind):
         report = Edges(account, region, partition)
         if kind == "ecs":
-            ecs_resources.discover(session, report, None, enrich=False)
+            ecs.discover(session, report, None, enrich=False)
         else:
-            eks = session.client("eks")
-            for cluster in pages(eks, "list_clusters", "clusters"):
-                info = eks.describe_cluster(name=cluster)["cluster"]
+            eks_client = session.client("eks")
+            for cluster in pages(eks_client, "list_clusters", "clusters"):
+                info = eks_client.describe_cluster(name=cluster)["cluster"]
                 arn = info["arn"]
                 report.resource(("eks-cluster", arn, cluster))
                 context = contexts.get(arn)
                 if not context:
                     row["gaps"][arn] = "no kubectl context"
                     continue
-                config = eks_resources.kubectl(context, "config", "view", "--minify", "-o", "json")
+                config = eks.kubectl(context, "config", "view", "--minify", "-o", "json")
                 entry, = config["clusters"]
                 if entry["cluster"]["server"].rstrip("/") != info["endpoint"].rstrip("/"):
                     raise ValueError("context mismatch")
-                eks_resources.inventory(report, arn, context)
+                eks.inventory(report, arn, context)
         return report.rows
 
     readers = ("databases", "capacity", "pools", "ecs", "eks", "alarms", "topics")

@@ -5,17 +5,12 @@ import json
 import sys
 from collections import defaultdict
 
-from _monitoring_scope import scope
+from lib.scope import POLICY, scope
+from lib.snapshot import load
 
-POLICY = dict(include=["-prod"], exclude=["non-prod"], case_sensitive=False)
 FIELDS = ("account account_name region observed resource cluster service instance association "
           "source_alarm alarm alarm_arn state enabled namespace metric dimensions comparison threshold "
           "statistic period evaluations transition action topic protocol destination status subscription").split()
-
-
-def production(name):
-    text = name.casefold()
-    return "-prod" in text and "non-prod" not in text
 
 
 def routes(alarm, topics):
@@ -103,17 +98,8 @@ def main(kind, resources, match):
     parser.add_argument("snapshot")
     args = parser.parse_args()
     try:
-        with open(args.snapshot, encoding="utf-8") as file:
-            records = [json.loads(line) for line in file]
-        if not records or len({(r["account"], r["region"]) for r in records}) != len(records):
-            parser.error("Empty snapshot or duplicate account/region")
+        records = load([args.snapshot], ("ecs", "databases", "alarms", "topics"), "ecs-rds-v1")
         for r in records:
-            if "account" not in r["gaps"]:
-                if r.get("inventory") != "ecs-rds-v1":
-                    parser.error("Collect a fresh snapshot with --ecs-rds-only")
-                for key in ("ecs", "databases", "alarms", "topics"):
-                    if key not in r and key not in r["gaps"]:
-                        parser.error("Incomplete snapshot")
             if r["gaps"]:
                 print(r["account"], r["region"], r["gaps"], file=sys.stderr)
             indirect = sum(a["complex"] and not a["inputs"] for a in r.get("alarms", []))
@@ -122,6 +108,8 @@ def main(kind, resources, match):
         writer = csv.DictWriter(sys.stdout, FIELDS, delimiter="\t", lineterminator="\n")
         writer.writeheader()
         writer.writerows(report(records, kind, resources, match))
-    except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+    except ValueError as error:
+        parser.error(str(error))
+    except (OSError, TypeError, KeyError, AttributeError) as error:
         parser.error("Cannot read snapshot or write report: " + type(error).__name__)
     sys.exit(int(any(r["gaps"] for r in records)))

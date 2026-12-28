@@ -2,7 +2,7 @@
 import re
 from urllib.parse import urlsplit
 
-from _discovery import endpoint
+from lib.discovery import endpoint
 
 RDS = re.compile(r"(?:[a-z0-9-]+\.)+rds\.amazonaws\.com(?:\.cn)?", re.I)
 TOKEN = re.compile(r"[\w.-]+")

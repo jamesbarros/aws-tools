@@ -9,9 +9,7 @@ import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
 
-HEADER = ("record_type account_id region source_type source_id source_name "
-          "relationship target_type target_id target_name qualifier evidence "
-          "discovered_by observed_at").split()
+from lib.evidence import HEADER
 
 
 def pages(client, operation, key, **kwargs):

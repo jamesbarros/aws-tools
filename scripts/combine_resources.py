@@ -7,26 +7,17 @@ import argparse
 import csv
 from collections import defaultdict
 import sys
+from pathlib import Path
 
-from _discovery import HEADER
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from lib.evidence import read
 
 
 FIELDS = ("account_id region cluster service task compute task_definition scope container "
           "variable endpoint database match rds_arn cluster_arn rds_log_groups "
           "log_driver log_group_arn stream_prefix observed_at").split()
-
-
-def read(paths):
-    for path in paths:
-        with open(path, newline="", encoding="utf-8") as file:
-            rows = csv.DictReader(file, delimiter="\t")
-            if rows.fieldnames != HEADER:
-                raise ValueError(f"{path}: expected discovery TSV")
-            for row in rows:
-                if None in row or None in row.values():
-                    raise ValueError(f"{path}: malformed row {rows.line_num}")
-                if list(row.values()) != HEADER:  # aws_org_run repeats each header
-                    yield row
 
 
 def combine(rows):

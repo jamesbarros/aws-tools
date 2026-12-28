@@ -12,7 +12,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-import _aws_monitoring as aws
+from lib import aws_monitoring as aws
 from check_monitoring import audit, validate
 from collect_monitoring import member
 

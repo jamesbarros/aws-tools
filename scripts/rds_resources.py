@@ -4,7 +4,13 @@ Existing AWS session. STS identity and RDS DescribeDBInstances/DescribeDBCluster
 Read only. TSV to stdout, diagnostics to stderr. Discard partial output on error.
 No SQL access, logical database enumeration or proxy discovery.
 """
-from _discovery import endpoint, node, pages, run
+import sys
+from pathlib import Path
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from lib.discovery import endpoint, node, pages, run
 
 
 def discover(session, report, args):

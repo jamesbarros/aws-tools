@@ -2,7 +2,14 @@
 python scripts/ecs_alarms.py snapshot.jsonl > ecs.tsv
 Offline, no credentials or writes. TSV stdout, gaps stderr. See docs/aws-alarms.md.
 """
-from _alarm_inventory import main, production
+import sys
+from pathlib import Path
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from lib.alarm_inventory import main
+from lib.scope import production
 
 
 def resources(record, linked):

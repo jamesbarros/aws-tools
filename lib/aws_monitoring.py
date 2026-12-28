@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 
 from botocore.exceptions import ClientError
 
-from _discovery import pages
+from lib.discovery import pages
 
 
 def alarms(session):

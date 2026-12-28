@@ -18,7 +18,10 @@ from uuid import uuid4
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
-from _accounts import active_accounts, member
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from lib.accounts import active_accounts, member
 
 
 def parse_args(argv):
