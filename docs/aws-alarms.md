@@ -9,9 +9,10 @@ Keep snapshots private. They include names, database hosts, alarm actions and SN
 ```bash
 umask 077
 export AWS_DEFAULT_REGION=us-east-1
-out=$(mktemp -d)
+mkdir -p reports || exit 1
+out=$(mktemp -d reports/run.XXXXXXXX) || exit 1
 echo "$out"
-python scripts/collect_monitoring.py --current --region us-east-1 --ecs-rds-only > "$out/pilot.jsonl"
+python3 scripts/collect_monitoring.py --current --region us-east-1 --ecs-rds-only > "$out/pilot.jsonl"
 ```
 
 The pilot requires Organizations ListAccounts even for a single account. The caller needs STS GetCallerIdentity and, for member accounts, AssumeRole. All-region scans use EC2 DescribeRegions. Regional reads use ECS ListClusters, ListServices, ListTasks, DescribeClusters, DescribeCapacityProviders, DescribeServices, DescribeTasks, DescribeTaskDefinition and DescribeContainerInstances, RDS DescribeDBClusters and DescribeDBInstances, CloudWatch DescribeAlarms including composites, SNS ListTopics, ListSubscriptionsByTopic and GetSubscriptionAttributes.
@@ -19,7 +20,7 @@ The pilot requires Organizations ListAccounts even for a single account. The cal
 For the full inventory set AWS_READ_ROLE to the approved member role name. The caller account reuses its current session. Include shared accounts so a referenced database or central SNS topic can be resolved.
 
 ```bash
-python scripts/collect_monitoring.py --all --role "${AWS_READ_ROLE:?Set AWS_READ_ROLE}" \
+python3 scripts/collect_monitoring.py --all --role "${AWS_READ_ROLE:?Set AWS_READ_ROLE}" \
   --all-regions --ecs-rds-only > "$out/aws.jsonl" 2> "$out/collection.log"
 ```
 
@@ -30,8 +31,8 @@ Check the exit status and diagnostics before using results. Exit 1 from a comple
 Use pilot.jsonl instead for a limited check. Neither report requires AWS credentials.
 
 ```bash
-python scripts/ecs_alarms.py "$out/aws.jsonl" > "$out/ecs.tsv"
-python scripts/rds_alarms.py "$out/aws.jsonl" > "$out/rds.tsv"
+python3 scripts/ecs_alarms.py "$out/aws.jsonl" > "$out/ecs.tsv"
+python3 scripts/rds_alarms.py "$out/aws.jsonl" > "$out/rds.tsv"
 ```
 
 Both reports return 1 for recorded collection gaps and 2 for invalid input. Check stderr for unresolved dependencies and indirect alarms. An unreadable resource inventory can omit an entire region. Check collection.log even when reports exit 0.
