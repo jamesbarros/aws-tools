@@ -106,7 +106,11 @@ def main():
     current, partition = identity["Account"], identity["Arn"].split(":")[1]
     print(identity["Arn"], file=sys.stderr)
     # Account names are essential even in a one-account pilot.
-    accounts = [(account, name) for account, name in active_accounts(root).items()
+    try:
+        discovered = active_accounts(root)
+    except RuntimeError as error:
+        sys.exit(str(error))
+    accounts = [(account, name) for account, name in discovered.items()
                 if args.all or account == current]
     if not accounts:
         sys.exit("No matching active accounts")

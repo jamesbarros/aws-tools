@@ -7,7 +7,18 @@ from _discovery import pages
 def active_accounts(root):
     """Finish pagination before any workloads run."""
     accounts = pages(root.client("organizations"), "list_accounts", "Accounts")
-    return {a["Id"]: a["Name"] for a in accounts if a["State"] == "ACTIVE"}
+    active = {}
+    for account in accounts:
+        # Older Botocore models may expose only the legacy Status field.
+        state = account.get("State", account.get("Status"))
+        if not state:
+            raise RuntimeError(
+                f"ListAccounts returned no usable account state for {account['Id']}. "
+                "Upgrade boto3 in this Python environment and retry."
+            )
+        if state == "ACTIVE":
+            active[account["Id"]] = account["Name"]
+    return active
 
 
 def member(root, current, target, partition, role, session_name="monitoring-audit"):

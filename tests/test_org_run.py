@@ -118,3 +118,21 @@ class OrgRun(unittest.TestCase):
         for argv in (["--all"], ["--all", "--"], ["--all", "--role=test"] + COMMAND):
             with self.assertRaises(SystemExit):
                 runner.parse_args(argv)
+
+
+class AccountFields(unittest.TestCase):
+    def test_legacy_status_and_state_precedence(self):
+        root = session(HOME)
+        root.client.return_value.get_paginator.return_value.paginate.return_value = [
+            {"Accounts": [dict(Id=HOME, Name="home", Status="ACTIVE")]},
+            {"Accounts": [dict(Id=OTHER, Name="old", Status="ACTIVE", State="CLOSED"),
+                          dict(Id="333333333333", Name="paused", Status="SUSPENDED")]}]
+        self.assertEqual(runner.active_accounts(root), {HOME: "home"})
+
+    def test_missing_state_stops_discovery(self):
+        root = session(HOME)
+        root.client.return_value.get_paginator.return_value.paginate.return_value = [
+            {"Accounts": [dict(Id=HOME, Name="home", State="ACTIVE")]},
+            {"Accounts": [dict(Id=OTHER, Name="unknown")]}]
+        with self.assertRaisesRegex(RuntimeError, OTHER):
+            runner.active_accounts(root)
