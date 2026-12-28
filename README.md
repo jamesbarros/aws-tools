@@ -18,6 +18,7 @@ Run commands from [scripts/](scripts/) with `python3`. Each script locates the r
 | Count Config resources | production_counts.py | scope.py |
 | Collect AWS monitoring evidence | collect_monitoring.py | accounts.py, aws_monitoring.py, ecs.py, eks.py |
 | Report on saved monitoring snapshots | ecs_alarms.py, rds_alarms.py, check_monitoring.py | snapshot.py, scope.py, alarm_inventory.py |
+| Inspect scan gaps, indirect alarms and TSV counts | collection_review.py, alarm_summary.py | snapshot.py for JSONL |
 | Inspect Grafana sources and log references | grafana_datasources.py, grafana_log_refs.py | grafana.py, evidence.py |
 
 Keep shared functions in `lib/`. Import them from commands or other library modules. Never import one command from another or from the library. Tests live in `tests/`. Run `AWS_EC2_METADATA_DISABLED=true python3 -m unittest discover -s tests` from the repo root.

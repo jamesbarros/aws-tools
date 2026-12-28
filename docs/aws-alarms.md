@@ -42,3 +42,20 @@ Both reports return 1 for recorded collection gaps and 2 for invalid input. Chec
 - Check enabled separately from state. ALARM, OK and INSUFFICIENT_DATA are different transitions. no_alarm_action, non_sns, topic_unknown and no_subscriptions describe distinct configurations. A filtered subscription may reject the message. An unconfirmed subscription is pending. Configured does not prove delivery.
 - Follow the topic and subscription ARNs to investigate. Emails and AWS targets are shown directly. Webhooks show hostname only. SMS is redacted. No forwarding beyond the SNS subscriber is inferred.
 - no_dimension_match means no recognized dimension association in the snapshot. alarms_unknown means the local alarm read failed. Names alone never establish coverage. Review custom dimensions, query-only alarms, log filters, load-balancer-only metrics, idle hosts, unrecognized composite expressions and unscanned accounts separately. Composite links follow explicit alarm names or ARNs without evaluating logic or suppression. Inspect the snapshot for unassigned alarms. No delivery tests are performed.
+
+## Review a completed run
+
+Set `out=reports` for the original files or keep the new run directory from collection. Never combine retries into a single snapshot. Compare their gap reports separately.
+
+```bash
+python3 scripts/collection_review.py "$out/aws.jsonl" --gaps > "$out/gaps.tsv"
+python3 scripts/collection_review.py "$out/aws.jsonl" --indirect > "$out/indirect.tsv"
+python3 scripts/alarm_summary.py "$out/ecs.tsv"
+python3 scripts/alarm_summary.py "$out/rds.tsv"
+```
+
+Use the actual report names if different. These commands need only Python 3.10+ and no credentials. The first two scan all accounts before production filtering. Exit 1 preserves useful output with recorded gaps. Exit 2 means discard output. Check collection.log for interruptions even if no gaps appear.
+
+A star in the region column indicates an account-level failure. New account-level AWS API errors include operation and code. Older files cannot identify the operation. Indirect alarms are complex alarms with no explicit metric inputs. Some may already appear through their child alarms.
+
+The summary counts distinct ARNs in one report and counts statuses by row, including repeated subscriptions and transitions. It cannot see missing accounts or prove delivery. Keep account IDs as text to retain leading zeros.

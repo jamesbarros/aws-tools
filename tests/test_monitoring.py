@@ -173,3 +173,23 @@ class Readers(unittest.TestCase):
             row = collect(session, ID, "prod", "us-east-1", "aws", {})
         self.assertEqual(row["gaps"], {"alarms": "DescribeAlarms AccessDenied"})
         self.assertEqual(row["topics"], [])
+
+    def test_account_denial_identifies_operation_without_message(self, blocked):
+        from unittest.mock import Mock
+        from io import StringIO
+        from botocore.exceptions import ClientError
+        import collect_monitoring as collector
+        root = Mock(region_name="us-east-1")
+        root.client.return_value.get_caller_identity.return_value = dict(
+            Account=ID, Arn="arn:aws:iam::111111111111:user/test")
+        root.client.return_value.get_paginator.return_value.paginate.return_value = [
+            {"Accounts": [dict(Id="222222222222", Name="east-prod", State="ACTIVE")]}]
+        root.client.return_value.assume_role.side_effect = ClientError(
+            {"Error": {"Code": "AccessDenied", "Message": "private detail"}}, "AssumeRole")
+        with (patch.object(boto3, "Session", return_value=root),
+              patch.object(sys, "stdout", StringIO()) as out, patch.object(sys, "stderr", StringIO()) as err,
+              patch.object(sys, "argv", ["collect", "--all", "--role", "reader",
+                                         "--all-regions", "--ecs-rds-only"])):
+            self.assertEqual(collector.main(), 1)
+            self.assertEqual(json.loads(out.getvalue())["gaps"], {"account":"AssumeRole AccessDenied"})
+            self.assertNotIn("private detail", out.getvalue() + err.getvalue())
