@@ -132,7 +132,9 @@ def main():
                 print(json.dumps(record), flush=True)
         except (ClientError, BotoCoreError, RuntimeError) as error:
             failed = True
-            reason = error.response["Error"]["Code"] if isinstance(error, ClientError) else type(error).__name__
+            reason = type(error).__name__
+            if isinstance(error, ClientError):
+                reason = error.operation_name + " " + error.response["Error"]["Code"]
             print(account, reason, file=sys.stderr)
             print(json.dumps(dict(account=account, name=name, region="*", partition=partition,
                                   observed=datetime.now(timezone.utc).isoformat(), gaps={"account": reason})))
