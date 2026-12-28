@@ -4,8 +4,11 @@ Existing session. STS, ECS list/describe, EC2, Auto Scaling and ELBv2 reads.
 TSV stdout, diagnostics stderr. Discard partial results on failure.
 No secret reads, registration checks, SQL or changes. See docs/discovery.md.
 """
+from collections import defaultdict
+
 from _discovery import node, pages, run
 from _workload import container_refs
+from _rds_refs import extra_refs
 
 
 def describe(ecs, method, key, **params):
@@ -15,7 +18,7 @@ def describe(ecs, method, key, **params):
     return result[key]
 
 
-def definition(ecs, report, arn):
+def definition(ecs, report, arn, overrides):
     td = ecs.describe_task_definition(taskDefinition=arn)["taskDefinition"]
     source = node("ecs-task-definition", arn)
     report.resource(source)
@@ -29,15 +32,27 @@ def definition(ecs, report, arn):
             report.edge(source, "mounts", node("efs", target), "efsVolumeConfiguration")
     for c in td["containerDefinitions"]:
         env = {v["name"]: v.get("value", "") for v in c.get("environment", [])}
+        name = c["name"]
         container_refs(report, source, c, env)
+        extra_refs(report, source, name, env)
+        for task, changes in overrides.get(name, []):
+            # An override can change only the database name or only the host.
+            merged = {**env, **changes}
+            report.edge(task, "overrides", source, name)
+            container_refs(report, task, {"name": name}, merged)
+            extra_refs(report, task, name, merged)
         for secret in c.get("secrets", []):
             report.edge(source, "references", node("secret-reference", secret["valueFrom"]),
                         c["name"] + ".secrets.valueFrom")
-        options = c.get("logConfiguration", {}).get("options", {})
-        if "awslogs-group" in options and "awslogs-region" in options:
+        config = c.get("logConfiguration", {})
+        options = config.get("options", {})
+        driver = config.get("logDriver", "unspecified")
+        report.edge(source, "logging", node("log-driver", driver), name)
+        if driver == "awslogs" and options.get("awslogs-group") and options.get("awslogs-region"):
             group = options["awslogs-group"]
             log = f"arn:{report.partition}:logs:{options['awslogs-region']}:{report.account}:log-group:{group}"
-            report.edge(source, "writes_to", node("log-group", log, group), "awslogs-group")
+            report.edge(source, "writes_to", node("log-group", log, group), name,
+                        options.get("awslogs-stream-prefix", ""))
 
 
 def placement(ecs, report, cluster, task, source, hosts, interfaces):
@@ -87,6 +102,7 @@ def discover(session, report, args, *, enrich=True):
     ecs = session.client("ecs")
     definitions, interfaces, groups = set(), set(), set()
     hosts = {}
+    overrides = defaultdict(lambda: defaultdict(list))
     for cluster in pages(ecs, "list_clusters", "clusterArns"):
         root = node("ecs-cluster", cluster)
         report.resource(root)
@@ -133,10 +149,11 @@ def discover(session, report, args, *, enrich=True):
             for override in task.get("overrides", {}).get("containerOverrides", []):
                 if override.get("name"):
                     env = {v["name"]: v.get("value", "") for v in override.get("environment", [])}
-                    container_refs(report, source, override, env)
+                    if env:
+                        overrides[td][override["name"]].append((source, env))
             placement(ecs, report, cluster, task, source, hosts, interfaces)
     for arn in sorted(definitions):
-        definition(ecs, report, arn)
+        definition(ecs, report, arn, overrides[arn])
     if enrich:
         infrastructure(session, report, hosts, interfaces, groups)
 

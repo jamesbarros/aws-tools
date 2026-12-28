@@ -273,3 +273,52 @@ class Discovery(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "kubectl get pods failed for demo"):
             self.invoke("eks", "--context", "demo")
         self.assertIn("cluster/demo", self.output)
+
+    def test_ecs_override_and_log_group(self):
+        from combine_resources import combine
+        base = f"arn:aws:ecs:{REGION}:{ACCOUNT}:"
+        host = "primary.abc.us-east-1.rds.amazonaws.com"
+        old = "old.abc.us-east-1.rds.amazonaws.com"
+        td = base + "task-definition/api:4"
+        self.add("ecs", "list_clusters", {"clusterArns": [base+"cluster/c"]})
+        self.add("ecs", "describe_clusters", {"clusters": [{}]})
+        self.add("ecs", "list_services", {"serviceArns": []})
+        self.add("ecs", "list_tasks", {"taskArns": [base+"task/c/t"]})
+        changes = dict(name="api", environment=[dict(name="DB_HOST", value=host)])
+        self.add("ecs", "describe_tasks", {"tasks": [dict(taskDefinitionArn=td,
+                 overrides=dict(containerOverrides=[changes]), launchType="FARGATE")]})
+        logging = dict(logDriver="awslogs", options={"awslogs-group": "/ecs/orders",
+                       "awslogs-region": "us-west-2", "awslogs-stream-prefix": "demo"})
+        app = dict(name="api", logConfiguration=logging, environment=[
+            dict(name="DB_HOST", value=old), dict(name="DB_NAME", value="orders"),
+            dict(name="CUSTOM", value=f"jdbc:postgresql://u:neverprint@{host}:5432/db?password=neverprint")])
+        self.add("ecs", "describe_task_definition", {"taskDefinition": {"containerDefinitions": [app]}})
+        self.invoke("ecs")
+        self.assertNotIn("neverprint", self.output + self.diagnostics)
+        rows = list(combine(self.rows))
+        self.assertCountEqual([(r["endpoint"], r["database"]) for r in rows],
+                              [(host, "orders"), (host, "db")])
+        self.assertEqual(rows[0]["compute"], "FARGATE")
+        self.assertEqual(rows[0]["stream_prefix"], "demo")
+        self.assertEqual(rows[0]["log_group_arn"], f"arn:aws:logs:us-west-2:{ACCOUNT}:log-group:/ecs/orders")
+
+    def test_logs_metadata(self):
+        arn = f"arn:aws:logs:{REGION}:{ACCOUNT}:log-group:/host"
+        self.add("logs", "describe_log_groups", {"logGroups": [
+            dict(logGroupName="/host", arn=arn+":*", retentionInDays=14)]})
+        self.add("logs", "describe_log_streams", {"logStreams": [
+            dict(logStreamName="system/i-12345678", lastEventTimestamp=1000)]}, {"logGroupName": "/host"})
+        self.invoke("log", "--streams", "/host")
+        retention, stream, host = self.rows
+        self.assertEqual((retention["source_id"], retention["target_id"]), (arn, "14"))
+        self.assertEqual(stream["qualifier"], "1970-01-01T00:00:01+00:00")
+        self.assertEqual(host["source_name"], "i-12345678")
+        self.assertEqual(host["relationship"], "possible_log_group")
+
+    def test_rds_export_configuration(self):
+        self.add("rds", "describe_db_clusters", {"DBClusters": []})
+        self.add("rds", "describe_db_instances", {"DBInstances": [
+            dict(DBInstanceArn="instance", DBInstanceIdentifier="db",
+                 EnabledCloudwatchLogsExports=["postgresql"])]})
+        self.invoke("rds")
+        self.assertEqual(self.rows[-1]["target_name"], "/aws/rds/instance/db/postgresql")

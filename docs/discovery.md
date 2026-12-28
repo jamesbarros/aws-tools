@@ -31,17 +31,19 @@ Each entry point parses arguments and passes a discovery function to scripts/_di
 
 Repeat --context once per regional EKS cluster. Use trusted kubeconfig entries. The script compares each API server URL to EKS before reading workloads. The kubectl identity is determined by that context and can differ from the AWS caller. Private clusters need network access.
 
+See [ECS dependencies and logging](ecs-logging.md) for the offline join and Grafana evidence.
+
 ## What to check
 
 * Compare actual ECS task revisions with service configuration during a rollout. Capacity provider relationships describe scheduling options. Target groups describe configured routing, not verified live registrations.
 * Follow Kubernetes owner references by UID. Compare pod specifications with controller templates. The pilot does not trace ingress, volumes on Kubernetes or pod IAM associations.
-* Match normalized database hosts to RDS endpoints offline. Only explicit, paired container variables establish database names. Secret references remain opaque. No secret reads, SQL connections, proxy resolution, arbitrary connection string parsing or proof of traffic.
+* Match normalized database hosts to RDS endpoints offline. Use paired variables or recognized ECS database URL paths for logical database names. Secret references remain opaque. No secret reads, SQL connections, proxy resolution, arbitrary connection string parsing or proof of traffic.
 * Preserve analytics relationships for later exclusion from ownership inference. On-premises and unscanned consumers are invisible. One observed consumer never proves exclusivity.
 
 Use synthetic tests to examine the flow before deciding which TSV fields to keep. Only resource and relationship rows are emitted. No completion markers. The operator decides which files belong together.
 
 ## Pilot boundaries
 
-The ECS task query selects desired status RUNNING, so a task can still be starting. Service and task definition links are separate. Overrides are additional task references, not a reconstruction of the full effective environment. Fargate labels represent launch type only. Host networking, unused ASG members, host processes and scheduling restrictions are outside this pass. Do not infer exclusive ownership from a placement.
+The ECS task query selects desired status RUNNING, so a task can still be starting. Service and task definition links are separate. The dependency report merges explicit environment overrides by task and container. Environment files, secrets and application runtime changes remain unknown. Fargate labels represent launch type only. Host networking, unused ASG members, host processes and scheduling restrictions are outside this pass. Do not infer exclusive ownership from a placement.
 
 The parser pairs DB_HOST with DB_NAME, DATABASE_HOST with DATABASE_NAME, PGHOST with PGDATABASE and MYSQL_HOST with MYSQL_DATABASE within a container. It only exports simple hostname and database tokens. Unqualified hosts may have different meanings across networks. Confirm DNS scope before matching. Images are references, not resolved ECR repositories. The output includes names and infrastructure identifiers. Protect it accordingly.

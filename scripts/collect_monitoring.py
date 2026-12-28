@@ -28,7 +28,7 @@ class Edges(Report):
     def edge(self, source, relation, target, evidence, qualifier=""):
         if target[0] in ("", "ecs-cluster", "ecs-service", "ecs-task-definition", "capacity-provider",
                          "autoscaling-group", "dns-endpoint", "ec2-instance", "node-reference",
-                         "eks-cluster", "eks-node") or relation == "owned_by":
+                         "log-driver", "log-group", "launch-type", "eks-cluster", "eks-node") or relation == "owned_by":
             self.rows.append([source, relation, target, evidence, qualifier])
 
 
