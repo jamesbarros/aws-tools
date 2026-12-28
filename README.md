@@ -2,6 +2,10 @@
 
 See [AWS alarm inventory](docs/aws-alarms.md) for separate production ECS and RDS reports, including SNS destinations.
 
+## Generated reports
+
+Keep operational evidence out of Git. Use a private directory under `reports/` for each run, as shown in the [alarm inventory guide](docs/aws-alarms.md). Git ignores `reports/`, `*.log`, `*.jsonl` and `*.tsv`. Move existing generated JSON files into `reports/` after checking their contents. JSON configuration and synthetic fixtures elsewhere remain trackable. Ignore rules do not protect files already tracked by Git.
+
 ## Where to start
 
 Run commands from [scripts/](scripts/) with `python3`. Each script locates the repository from its own file path. Keep [lib/](lib/) beside [scripts/](scripts/) when deploying to Jenkins. No package installation or PYTHONPATH change is needed for local imports. External dependencies still apply.
