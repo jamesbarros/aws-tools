@@ -54,12 +54,14 @@ class Report:
                               qualifier, evidence, Path(sys.argv[0]).name, stamp])
 
 
-def run(scan, description, kubernetes=False):
+def run(scan, description, kubernetes=False, logging=False):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--region")
     parser.add_argument("--expect-account")
     if kubernetes:
         parser.add_argument("--context", action="append", required=True)
+    if logging:
+        parser.add_argument("--streams", metavar="GROUP", action="append", default=[])
     args = parser.parse_args()
     try:
         session = boto3.Session(region_name=args.region)

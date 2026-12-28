@@ -15,6 +15,10 @@ def discover(session, report, args):
         for db in pages(rds, f"describe_db_{kind.lower()}s", key + "s"):
             source = node("rds-" + kind.lower(), db[key + "Arn"], db[key + "Identifier"])
             report.resource(source)
+            for export in db.get("EnabledCloudwatchLogsExports", []):
+                group = f"/aws/rds/{kind.lower()}/{source[2]}/{export}"
+                arn = f"arn:{report.partition}:logs:{report.region}:{report.account}:log-group:{group}"
+                report.edge(source, "expected_log_group", node("log-group", arn, group), export)
             subnet = db.get("DBSubnetGroup")
             if kind == "Instance":
                 subnet = (subnet or {}).get("DBSubnetGroupName")

@@ -51,14 +51,19 @@ def topics(session):
 def databases(session):
     rds = session.client("rds")
     clusters = {}
+    cluster_exports = {}
     for c in pages(rds, "describe_db_clusters", "DBClusters"):
         hosts = [c.get("Endpoint"), c.get("ReaderEndpoint"), *c.get("CustomEndpoints", [])]
+        cluster_exports[c["DBClusterIdentifier"]] = c.get("EnabledCloudwatchLogsExports", [])
         clusters[c["DBClusterIdentifier"]] = [h for h in hosts if h]
     for db in pages(rds, "describe_db_instances", "DBInstances"):
         hosts = list(clusters.get(db.get("DBClusterIdentifier"), []))
         if db.get("Endpoint"):
             hosts.append(db["Endpoint"]["Address"])
         yield dict(arn=db["DBInstanceArn"], name=db["DBInstanceIdentifier"], hosts=hosts,
+                   cluster=db.get("DBClusterIdentifier"),
+                   exports=db.get("EnabledCloudwatchLogsExports", []),
+                   cluster_exports=cluster_exports.get(db.get("DBClusterIdentifier"), []),
                    gib=db.get("AllocatedStorage"), engine=db["Engine"])
 
 
