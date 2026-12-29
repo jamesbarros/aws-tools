@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 from botocore.exceptions import ClientError
 
 from lib.discovery import pages
+from lib.monitoring_auth import authentication_error
 
 
 def alarms(session):
@@ -60,7 +61,7 @@ def topics(session, *, detailed=False, gaps=None):
         try:
             yield subscriptions(client, arn, detailed)
         except ClientError as error:
-            if gaps is None:
+            if gaps is None or authentication_error(error):
                 raise
             gaps[arn] = error.operation_name + " " + error.response["Error"]["Code"]
 

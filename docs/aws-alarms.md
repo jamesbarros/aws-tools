@@ -1,5 +1,7 @@
 # Production ECS and RDS alarm inventory
 
+For an organization-wide run that can resume after authentication or permission failures, see [resumable monitoring collection](monitoring-resume.md).
+
 Read configuration only. No Grafana, EKS, policy scoring, notifications or resource changes. Use Python 3.10+, current Boto3, an existing regional AWS session and an approved read-only role. Run from the repo root in Bash.
 
 ## Collect once

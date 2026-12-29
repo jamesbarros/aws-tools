@@ -2,6 +2,8 @@
 
 See [AWS alarm inventory](docs/aws-alarms.md) for separate production ECS and RDS reports, including SNS destinations.
 
+For long organization-wide scans, use [resumable monitoring collection](docs/monitoring-resume.md) to checkpoint progress, recover from credential expiration and retry only unfinished regions.
+
 ## Generated reports
 
 Keep operational evidence out of Git. Use a private directory under `reports/` for each run, as shown in the [alarm inventory guide](docs/aws-alarms.md). Git ignores `reports/`, `*.log`, `*.jsonl` and `*.tsv`. Move existing generated JSON files into `reports/` after checking their contents. JSON configuration and synthetic fixtures elsewhere remain trackable. Ignore rules do not protect files already tracked by Git.
